@@ -1,0 +1,23 @@
+{
+  "1": {
+    "fdi_id": "1",
+    "name": "Lower Jawbone",
+    "category": "Anatomical",
+    "vertices": 144354,
+    "voxel_count": 607042
+  },
+  "7": {
+    "fdi_id": "7",
+    "name": "Pharynx",
+    "category": "Anatomical",
+    "vertices": 42454,
+    "voxel_count": 83141
+  },
+  "9": {
+    "fdi_id": "9",
+    "name": "Crown",
+    "category": "Restoration",
+    "vertices": 2465,
+    "voxel_count": 3477
+  }
+}

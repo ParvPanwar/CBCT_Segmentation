@@ -1,0 +1,16 @@
+torch>=2.0.0
+monai>=1.2.0
+nibabel>=5.0.0
+SimpleITK>=2.2.0
+pydicom>=2.3.0
+numpy>=1.24.0
+scipy>=1.10.0
+scikit-learn>=1.2.0
+scikit-image>=0.21.0
+matplotlib>=3.6.0
+tqdm>=4.64.0
+pyyaml>=6.0
+connected-components-3d>=3.10.0
+trimesh>=3.22.0
+pytest>=7.3.0
+pandas>=1.5.0

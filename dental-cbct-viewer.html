@@ -1,0 +1,2222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dental CBCT Imaging Viewer</title>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --ink: #15202b;
+      --muted: #64748b;
+      --line: #cbd5e1;
+      --line-strong: #94a3b8;
+      --accent: #0f766e;
+      --accent-2: #2563eb;
+      --healthy: #16a34a;
+      --restored: #ca8a04;
+      --pathology: #dc2626;
+      --missing: #6b7280;
+      --q1: #2563eb;
+      --q2: #16a34a;
+      --q3: #f97316;
+      --q4: #dc2626;
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 6px;
+      min-height: 28px;
+      padding: 0 8px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--line-strong); }
+    button.active { background: #ccfbf1; border-color: var(--accent); color: #134e4a; }
+    button.danger.active { background: #fee2e2; border-color: var(--pathology); color: #7f1d1d; }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 58px;
+      padding: 6px 10px;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 232px;
+    }
+
+    h1 {
+      font-size: 17px;
+      line-height: 1.1;
+      margin: 0;
+      letter-spacing: 0;
+    }
+
+    .load-state {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(116px, 1fr));
+      gap: 6px;
+      width: min(1120px, 100%);
+      min-width: 0;
+    }
+
+    .file-pick {
+      position: relative;
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .file-pick span {
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-pick input {
+      width: 100%;
+      min-width: 0;
+      font-size: 10px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 36vw) minmax(330px, 1fr) minmax(270px, 330px);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 8px;
+      padding: 8px;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel {
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .panel-head h2,
+    .card h3 {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .left-panel {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    .slice-grid {
+      display: grid;
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      min-height: 0;
+    }
+
+    .slice-card {
+      display: grid;
+      grid-template-columns: minmax(120px, 1fr) 112px;
+      gap: 7px;
+      padding: 7px;
+      border-bottom: 1px solid var(--line);
+      min-height: 0;
+    }
+
+    .slice-card:last-child { border-bottom: 0; }
+
+    .slice-stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: #050607;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid #111827;
+    }
+
+    .slice-stage canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      cursor: crosshair;
+    }
+
+    .slice-tools {
+      display: grid;
+      align-content: start;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .slice-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .slice-value {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .controls {
+      display: grid;
+      gap: 6px;
+      padding: 6px 8px;
+      border-top: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .control-line,
+    .button-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .control-line label {
+      display: grid;
+      gap: 3px;
+      min-width: 120px;
+      flex: 1 1 150px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .center-panel {
+      position: relative;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    #viewer3d {
+      position: relative;
+      min-height: 0;
+      height: 100%;
+      background: #101418;
+      overflow: hidden;
+    }
+
+    #viewer3d canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .empty-3d {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      color: #cbd5e1;
+      text-align: center;
+      padding: 28px;
+      font-size: 14px;
+    }
+
+    .viewer-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      border-top: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .viewer-toolbar label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 112px;
+    }
+
+    .badge,
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
+      border-radius: 999px;
+      padding: 0 9px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.healthy { background: #dcfce7; color: #14532d; border-color: #86efac; }
+    .badge.restored { background: #fef3c7; color: #713f12; border-color: #facc15; }
+    .badge.pathology { background: #fee2e2; color: #7f1d1d; border-color: #fca5a5; }
+    .badge.missing { background: #e5e7eb; color: #374151; border-color: #cbd5e1; }
+
+    .right-panel {
+      display: grid;
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+      gap: 0;
+      overflow: hidden;
+    }
+
+    .card {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--line);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .legend-card {
+      padding-block: 6px;
+    }
+
+    .selected-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .condition-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 7px;
+    }
+
+    .condition-chip {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      padding: 5px 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f8fafc;
+      font-size: 10px;
+      line-height: 1.15;
+    }
+
+    .condition-chip strong {
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .condition-chip span {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .condition-chip.restored {
+      border-color: #facc15;
+      background: #fefce8;
+    }
+
+    .condition-chip.pathology {
+      border-color: #fca5a5;
+      background: #fef2f2;
+    }
+
+    .jaw-readout {
+      min-width: 92px;
+      color: var(--muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tooth-id {
+      font-size: 24px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      gap: 3px 7px;
+      font-size: 11px;
+    }
+
+    .detail-grid dt {
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .detail-grid dd {
+      margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 8px;
+      margin-top: 5px;
+      font-size: 9.5px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .legend-item span:last-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 4px;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      flex: 0 0 auto;
+    }
+
+    .table-wrap {
+      min-height: 0;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+    }
+
+    table {
+      width: 100%;
+      min-width: 430px;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10px;
+      line-height: 1.15;
+    }
+
+    th,
+    td {
+      padding: 2px 5px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 700;
+      z-index: 1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    tr {
+      cursor: pointer;
+    }
+
+    tr:hover,
+    tr.selected {
+      background: #ecfeff;
+    }
+
+    .tooltip {
+      position: fixed;
+      z-index: 20;
+      pointer-events: none;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      font-size: 12px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transform: translate(10px, 10px);
+      transition: opacity 120ms ease;
+      white-space: nowrap;
+    }
+
+    .tooltip.visible { opacity: 1; }
+
+    .label2d {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+      user-select: none;
+      z-index: 10;
+      transform: translate(-50%, -100%);
+    }
+
+    .label-id {
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      max-width: 108px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .label-conditions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .label-condition {
+      font-size: 10px;
+      line-height: 1;
+      font-weight: 800;
+      max-width: 86px;
+      min-height: 16px;
+      padding: 2px 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-radius: 4px;
+      color: #fff;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .label-condition.healthy { background: var(--healthy); }
+    .label-condition.restored { background: var(--restored); }
+    .label-condition.pathology { background: var(--pathology); }
+    .label-condition.missing { background: var(--missing); }
+
+    .jaw-label2d {
+      pointer-events: none;
+      user-select: none;
+      padding: 4px 9px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.84);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    }
+
+    .source-note {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 9.5px;
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .measurements {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 30;
+      max-width: min(460px, calc(100vw - 28px));
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.2);
+      font-size: 13px;
+      display: none;
+    }
+
+    .toast.visible { display: block; }
+
+    @media (max-width: 1180px) {
+      .topbar { gap: 8px; }
+      .brand { min-width: 190px; }
+      h1 { font-size: 15px; }
+      .file-grid { grid-template-columns: repeat(6, minmax(78px, 1fr)); }
+      .file-pick span { font-size: 10px; }
+      .layout { grid-template-columns: minmax(260px, 34vw) minmax(300px, 1fr) minmax(238px, 28vw); }
+      .slice-card { grid-template-columns: minmax(100px, 1fr) 96px; }
+      .viewer-toolbar label { min-width: 108px; }
+    }
+
+    @media (max-width: 820px) {
+      .topbar { min-height: 58px; }
+      .brand { min-width: 150px; }
+      .load-state { display: none; }
+      .file-grid { grid-template-columns: repeat(6, minmax(54px, 1fr)); }
+      .file-pick span { display: none; }
+      .layout { grid-template-columns: 34% 40% 26%; gap: 6px; padding: 6px; }
+      .panel-head { min-height: 32px; padding: 5px 7px; }
+      .panel-head h2, .card h3 { font-size: 12px; }
+      .slice-card { grid-template-columns: 1fr; gap: 4px; padding: 5px; }
+      .slice-tools { gap: 4px; }
+      .slice-tools button, .slice-tools .slice-value { display: none; }
+      .controls { padding: 5px 7px; }
+      .control-line label { min-width: 70px; font-size: 10px; }
+      .viewer-toolbar { padding: 5px 7px; gap: 5px; }
+      .viewer-toolbar label { min-width: 80px; font-size: 10px; }
+      th, td { padding: 1px 3px; }
+      table { font-size: 8.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Dental CBCT Viewer</h1>
+        <span id="loadState" class="load-state">Loading default assets...</span>
+      </div>
+      <div class="file-grid" aria-label="Manual file loaders">
+        <label class="file-pick"><span>Scan NIfTI</span><input id="scanInput" type="file" accept=".nii,.gz,.nii.gz" /></label>
+        <label class="file-pick"><span>Full mask</span><input id="fullMaskInput" type="file" accept=".nii,.gz,.nii.gz" /></label>
+        <label class="file-pick"><span>Upper mask</span><input id="upperMaskInput" type="file" accept=".nii,.gz,.nii.gz" /></label>
+        <label class="file-pick"><span>Lower mask</span><input id="lowerMaskInput" type="file" accept=".nii,.gz,.nii.gz" /></label>
+        <label class="file-pick"><span>GLB mesh</span><input id="meshInput" type="file" accept=".glb,.gltf" /></label>
+        <label class="file-pick"><span>Metadata / Stats</span><input id="jsonInput" type="file" accept=".json" multiple /></label>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel left-panel">
+        <div class="panel-head">
+          <h2>2D Slices</h2>
+          <span id="voxelReadout" class="load-state">x -, y -, z -</span>
+        </div>
+
+        <div class="slice-grid">
+          <article class="slice-card" data-plane="axial">
+            <div class="slice-stage"><canvas id="axialCanvas" width="512" height="512"></canvas></div>
+            <div class="slice-tools">
+              <div class="slice-title"><span>Axial</span><span id="axialValue" class="slice-value">-</span></div>
+              <input id="axialSlider" type="range" min="0" max="0" value="0" step="1" aria-label="Axial slice" />
+              <button id="axialMeasure">Measure</button>
+              <span id="axialMeasureReadout" class="slice-value">Distance: -</span>
+            </div>
+          </article>
+
+          <article class="slice-card" data-plane="coronal">
+            <div class="slice-stage"><canvas id="coronalCanvas" width="512" height="512"></canvas></div>
+            <div class="slice-tools">
+              <div class="slice-title"><span>Coronal</span><span id="coronalValue" class="slice-value">-</span></div>
+              <input id="coronalSlider" type="range" min="0" max="0" value="0" step="1" aria-label="Coronal slice" />
+              <button id="coronalMeasure">Measure</button>
+              <span id="coronalMeasureReadout" class="slice-value">Distance: -</span>
+            </div>
+          </article>
+
+          <article class="slice-card" data-plane="sagittal">
+            <div class="slice-stage"><canvas id="sagittalCanvas" width="512" height="512"></canvas></div>
+            <div class="slice-tools">
+              <div class="slice-title"><span>Sagittal</span><span id="sagittalValue" class="slice-value">-</span></div>
+              <input id="sagittalSlider" type="range" min="0" max="0" value="0" step="1" aria-label="Sagittal slice" />
+              <button id="sagittalMeasure">Measure</button>
+              <span id="sagittalMeasureReadout" class="slice-value">Distance: -</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="controls">
+          <div class="control-line">
+            <label>Mask opacity <input id="maskOpacity" type="range" min="0" max="1" step="0.02" value="0.42" /></label>
+            <label>Window <input id="windowInput" type="range" min="0.05" max="1" step="0.01" value="0.5" /></label>
+            <label>Level <input id="levelInput" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+          </div>
+          <div class="button-row">
+            <button id="syncToSelected">Sync to Selected Tooth</button>
+            <button id="clearMeasurement">Clear Measurements</button>
+          </div>
+          <div class="measurements">
+            <span>Click a slice to move the shared crosshair.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel center-panel">
+        <div class="panel-head">
+          <h2>3D Volumetric Dental Model</h2>
+          <div class="button-row">
+            <button id="upperToggle" class="active" title="Toggle maxilla visibility">Maxilla</button>
+            <button id="lowerToggle" class="active" title="Toggle mandible visibility">Mandible</button>
+            <button id="volumeToggle" class="active" title="Toggle 3D slice planes">Volume Slices</button>
+            <button id="resetCamera" title="Reset 3D camera">Reset</button>
+            <button id="toggleLabels" class="active" title="Toggle 3D tooth labels">Labels</button>
+          </div>
+        </div>
+        <div id="viewer3d">
+          <div id="empty3d" class="empty-3d">Load segmentation_meshes.glb to inspect teeth, jaws, labels, and status colors.</div>
+        </div>
+        <div class="viewer-toolbar">
+          <label>Jaw separation <input id="jawSeparation" type="range" min="0" max="80" step="1" value="12" /></label>
+          <span id="jawSeparationValue" class="jaw-readout">12 mm split</span>
+          <label>Upper rotate <input id="upperRotate" type="range" min="-45" max="45" step="1" value="0" /></label>
+          <label>Lower rotate <input id="lowerRotate" type="range" min="-45" max="45" step="1" value="0" /></label>
+          <label>Mesh opacity <input id="meshOpacity" type="range" min="0.2" max="1" step="0.02" value="1" /></label>
+          <button id="exportShot" title="Export screenshot">Screenshot</button>
+        </div>
+      </section>
+
+      <aside class="panel right-panel">
+        <div class="panel-head">
+          <h2>Tooth Information</h2>
+          <span id="toothCount" class="load-state">0 teeth</span>
+        </div>
+
+        <section class="card">
+          <div class="selected-title">
+            <div>
+              <div id="selectedToothId" class="tooth-id">--</div>
+              <div id="selectedToothName" class="load-state">No tooth selected</div>
+            </div>
+            <span id="selectedStatus" class="badge missing">Missing</span>
+          </div>
+          <div class="condition-strip" aria-label="Restoration and pathology labels">
+            <div id="restorationChip" class="condition-chip restored">
+              <strong>Restoration</strong>
+              <span id="selectedRestorationChip">-</span>
+            </div>
+            <div id="pathologyChip" class="condition-chip pathology">
+              <strong>Pathology</strong>
+              <span id="selectedPathologyChip">-</span>
+            </div>
+          </div>
+          <dl class="detail-grid">
+            <dt>Jaw</dt><dd id="selectedJaw">-</dd>
+            <dt>Quadrant</dt><dd id="selectedQuadrant">-</dd>
+            <dt>Restoration</dt><dd id="selectedRestoration">-</dd>
+            <dt>Pathology</dt><dd id="selectedPathology">-</dd>
+            <dt>Voxel center</dt><dd id="selectedVoxel">-</dd>
+            <dt>Mesh stats</dt><dd id="selectedStats">-</dd>
+          </dl>
+        </section>
+
+        <section class="card legend-card">
+          <h3>Legend</h3>
+          <div class="legend">
+            <div class="legend-item"><span class="swatch" style="background: var(--q1)"></span><span>Q1 Upper Right</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--q2)"></span><span>Q2 Upper Left</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--q3)"></span><span>Q3 Lower Left</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--q4)"></span><span>Q4 Lower Right</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--healthy)"></span><span>Healthy</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--restored)"></span><span>Restoration</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--pathology)"></span><span>Pathology</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--missing)"></span><span>Missing</span></div>
+          </div>
+          <div id="conditionSource" class="source-note">Condition source: load <strong>tooth_stats.json</strong> or a Metadata / Stats JSON with FDI keys and fields such as status, restoration, filling, crown, pathology, decay, infection, or lesion.</div>
+        </section>
+
+        <div class="table-wrap">
+          <table>
+            <colgroup>
+              <col style="width: 25%" />
+              <col style="width: 18%" />
+              <col style="width: 24%" />
+              <col style="width: 18%" />
+              <col style="width: 15%" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th data-sort="id">FDI / Label</th>
+                <th data-sort="jaw">Jaw</th>
+                <th data-sort="status">Status</th>
+                <th data-sort="restoration">Restor.</th>
+                <th data-sort="pathology">Path.</th>
+              </tr>
+            </thead>
+            <tbody id="toothTable"></tbody>
+          </table>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="tooltip" class="tooltip"></div>
+  <div id="toast" class="toast"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/",
+        "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+    import { decompressSync } from 'fflate';
+
+    const DEFAULTS = {
+      scan: './demo_output/ToothFairy2P_001/scan_preprocessed.nii.gz',
+      fullMask: './demo_output/ToothFairy2P_001/mask_full.nii.gz',
+      upperMask: './demo_output/ToothFairy2P_001/mask_upper.nii.gz',
+      lowerMask: './demo_output/ToothFairy2P_001/mask_lower.nii.gz',
+      mesh: './demo_output/ToothFairy2P_001/segmentation_meshes.glb',
+      metadata: './demo_output/ToothFairy2P_001/mesh_metadata.json',
+      stats: './demo_output/ToothFairy2P_001/tooth_stats.json'
+    };
+
+    const QUADRANT_COLORS = {
+      1: '#2563eb',
+      2: '#16a34a',
+      3: '#f97316',
+      4: '#dc2626'
+    };
+
+    const STATUS_COLORS = {
+      healthy: '#16a34a',
+      restored: '#ca8a04',
+      pathology: '#dc2626',
+      missing: '#6b7280',
+      anatomical: '#cbd5e1',
+      unknown: '#22d3ee'
+    };
+
+    const state = {
+      volume: null,
+      masks: { full: null, upper: null, lower: null },
+      dims: [0, 0, 0],
+      spacing: [1, 1, 1],
+      current: { x: 0, y: 0, z: 0 },
+      selectedTooth: null,
+      hoveredTooth: null,
+      metadataRaw: null,
+      statsRaw: null,
+      teeth: new Map(),
+      sort: { key: 'id', dir: 1 },
+      showUpper: true,
+      showLower: true,
+      showVolumeSlices: true,
+      measurementMode: null,
+      measurements: {},
+      autoWindow: { min: 0, max: 1 },
+      meshObjects: [],
+      toothObjects: new Map(),
+      jawGroups: { upper: null, lower: null, unknown: null },
+      labelObjects: [],
+      jawLabelObjects: [],
+      conditionSource: 'tooth_stats.json or loaded Metadata / Stats JSON',
+      showLabels: true
+    };
+
+    const el = {
+      loadState: document.getElementById('loadState'),
+      voxelReadout: document.getElementById('voxelReadout'),
+      toothCount: document.getElementById('toothCount'),
+      viewer3d: document.getElementById('viewer3d'),
+      empty3d: document.getElementById('empty3d'),
+      tooltip: document.getElementById('tooltip'),
+      toast: document.getElementById('toast'),
+      toothTable: document.getElementById('toothTable'),
+      selectedToothId: document.getElementById('selectedToothId'),
+      selectedToothName: document.getElementById('selectedToothName'),
+      selectedStatus: document.getElementById('selectedStatus'),
+      selectedJaw: document.getElementById('selectedJaw'),
+      selectedQuadrant: document.getElementById('selectedQuadrant'),
+      selectedRestoration: document.getElementById('selectedRestoration'),
+      selectedRestorationChip: document.getElementById('selectedRestorationChip'),
+      selectedPathology: document.getElementById('selectedPathology'),
+      selectedPathologyChip: document.getElementById('selectedPathologyChip'),
+      selectedVoxel: document.getElementById('selectedVoxel'),
+      selectedStats: document.getElementById('selectedStats'),
+      conditionSource: document.getElementById('conditionSource'),
+      maskOpacity: document.getElementById('maskOpacity'),
+      windowInput: document.getElementById('windowInput'),
+      levelInput: document.getElementById('levelInput'),
+      upperToggle: document.getElementById('upperToggle'),
+      lowerToggle: document.getElementById('lowerToggle'),
+      volumeToggle: document.getElementById('volumeToggle'),
+      jawSeparation: document.getElementById('jawSeparation'),
+      jawSeparationValue: document.getElementById('jawSeparationValue'),
+      upperRotate: document.getElementById('upperRotate'),
+      lowerRotate: document.getElementById('lowerRotate'),
+      meshOpacity: document.getElementById('meshOpacity')
+    };
+
+    const planes = {
+      axial: {
+        canvas: document.getElementById('axialCanvas'),
+        slider: document.getElementById('axialSlider'),
+        value: document.getElementById('axialValue'),
+        measureButton: document.getElementById('axialMeasure'),
+        measureReadout: document.getElementById('axialMeasureReadout'),
+        axis: 'z'
+      },
+      coronal: {
+        canvas: document.getElementById('coronalCanvas'),
+        slider: document.getElementById('coronalSlider'),
+        value: document.getElementById('coronalValue'),
+        measureButton: document.getElementById('coronalMeasure'),
+        measureReadout: document.getElementById('coronalMeasureReadout'),
+        axis: 'y'
+      },
+      sagittal: {
+        canvas: document.getElementById('sagittalCanvas'),
+        slider: document.getElementById('sagittalSlider'),
+        value: document.getElementById('sagittalValue'),
+        measureButton: document.getElementById('sagittalMeasure'),
+        measureReadout: document.getElementById('sagittalMeasureReadout'),
+        axis: 'x'
+      }
+    };
+
+    Object.values(planes).forEach((plane) => {
+      plane.ctx = plane.canvas.getContext('2d', { willReadFrequently: true });
+    });
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x101418);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+    camera.position.set(250, 220, 360);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    el.viewer3d.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.inset = '0';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    el.viewer3d.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.target.set(0, 0, 0);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const meshRoot = new THREE.Group();
+    meshRoot.name = 'Dental segmentation root';
+    scene.add(meshRoot);
+
+    const volumeSliceGroup = new THREE.Group();
+    volumeSliceGroup.name = 'CBCT orthogonal slice planes';
+    scene.add(volumeSliceGroup);
+    const volumeSliceMeshes = {};
+
+    const separator = new THREE.Mesh(
+      new THREE.PlaneGeometry(280, 210),
+      new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+    );
+    separator.rotation.x = Math.PI / 2;
+    separator.visible = false;
+    scene.add(separator);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.25));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    keyLight.position.set(150, 260, 210);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0x99f6e4, 0.75);
+    fillLight.position.set(-180, -120, 180);
+    scene.add(fillLight);
+
+    function toast(message) {
+      el.toast.textContent = message;
+      el.toast.classList.add('visible');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.toast.classList.remove('visible'), 4200);
+    }
+
+    function setLoadState(message) {
+      el.loadState.textContent = message;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function parseToothId(value) {
+      if (value == null) return null;
+      const match = String(value).match(/(?:^|[^\d])([1-4][1-8])(?:$|[^\d])/);
+      return match ? match[1] : null;
+    }
+
+    function parseSegmentationId(value) {
+      if (value == null) return null;
+      const fdi = parseToothId(value);
+      if (fdi) return fdi;
+      const match = String(value).match(/(?:^|[^\d])(40|10|[1-9])(?:$|[^\d])/);
+      return match ? match[1] : null;
+    }
+
+    function isFdiToothId(id) {
+      return Boolean(parseToothId(id));
+    }
+
+    function quadrantOf(id) {
+      return id ? Number(String(id)[0]) : null;
+    }
+
+    function jawOf(id) {
+      const q = quadrantOf(id);
+      if (q === 1 || q === 2) return 'Maxilla';
+      if (q === 3 || q === 4) return 'Mandible';
+      return 'Unknown';
+    }
+
+    function jawFromEntry(entry, fallbackId) {
+      const explicit = pickObjectValue(entry, ['jaw', 'arch']);
+      if (explicit) return explicit;
+      const text = `${entry?.name || ''} ${entry?.category || ''}`.toLowerCase();
+      if (/upper|maxilla/.test(text)) return 'Maxilla';
+      if (/lower|mandible/.test(text)) return 'Mandible';
+      return jawOf(fallbackId);
+    }
+
+    function quadrantName(id) {
+      if (!isFdiToothId(id)) return '-';
+      const q = quadrantOf(id);
+      if (q === 1) return '1 - Upper Right';
+      if (q === 2) return '2 - Upper Left';
+      if (q === 3) return '3 - Lower Left';
+      if (q === 4) return '4 - Lower Right';
+      return '-';
+    }
+
+    function normalizeStatus(value, stats = {}) {
+      const raw = String(value || stats.status || '').toLowerCase();
+      const category = String(stats.category || '').toLowerCase();
+      const hasPathology = Boolean(stats.pathology || stats.pathology_description || stats.decay || stats.infection || stats.bone_loss || /path|decay|caries|infection|bone/.test(raw));
+      const hasRestoration = Boolean(stats.restoration || stats.restoration_type || stats.filling || stats.crown || stats.rct || stats.implant || /restor|fill|crown|rct|implant/.test(raw) || /restoration/.test(category));
+      const missing = Boolean(stats.missing || stats.absent || stats.present === false || /missing|absent/.test(raw));
+      if (missing) return 'missing';
+      if (hasPathology) return 'pathology';
+      if (hasRestoration) return 'restored';
+      if (/healthy|normal|present|ok/.test(raw) || !raw) return 'healthy';
+      return raw;
+    }
+
+    function statusLabel(status) {
+      const normalized = String(status || 'missing').toLowerCase();
+      if (normalized === 'restored') return 'Restoration';
+      if (normalized === 'pathology') return 'Pathology';
+      return normalized.replace(/^\w/, (char) => char.toUpperCase());
+    }
+
+    function conditionKind(tooth) {
+      if (!tooth || tooth.status === 'missing') return 'missing';
+      if (tooth.pathology && tooth.pathology !== '-') return 'pathology';
+      if (tooth.restoration && tooth.restoration !== '-') return 'restored';
+      return tooth.status === 'pathology' || tooth.status === 'restored' ? tooth.status : 'healthy';
+    }
+
+    function conditionLabel(tooth) {
+      const kind = conditionKind(tooth);
+      if (kind === 'restored') return 'Restoration';
+      if (kind === 'pathology') return 'Pathology';
+      if (kind === 'missing') return 'Missing';
+      return 'Healthy';
+    }
+
+    function meshColorForItem(tooth, selected = false) {
+      if (selected) return '#ffffff';
+      if (!tooth) return STATUS_COLORS.unknown;
+      if (tooth.status && tooth.status !== 'healthy') return STATUS_COLORS[tooth.status] || STATUS_COLORS.unknown;
+      if (tooth.category === 'Anatomical') return STATUS_COLORS.anatomical;
+      if (tooth.category === 'Restoration') return STATUS_COLORS.restored;
+      return QUADRANT_COLORS[tooth.quadrant] || STATUS_COLORS.unknown;
+    }
+
+    function labelTitleForItem(tooth) {
+      if (!tooth) return '';
+      return isFdiToothId(tooth.id) ? `FDI ${tooth.id}` : tooth.name || `Label ${tooth.id}`;
+    }
+
+    function itemDisplayName(tooth) {
+      if (!tooth) return 'No tooth selected';
+      if (isFdiToothId(tooth.id)) return `FDI tooth ${tooth.id}${tooth.name ? ` - ${tooth.name}` : ''}`;
+      return `${tooth.name || `Segmentation label ${tooth.id}`} (${tooth.category || 'Structure'})`;
+    }
+
+    function updateConditionSource(sourceName) {
+      state.conditionSource = sourceName || state.conditionSource;
+      el.conditionSource.innerHTML = `Condition source: <strong>${escapeHtml(state.conditionSource)}</strong>. Supported JSON fields include <code>status</code>, <code>restoration</code>, <code>filling</code>, <code>crown</code>, <code>pathology</code>, <code>decay</code>, <code>infection</code>, and <code>lesion</code>.`;
+    }
+
+    function shortCondition(value) {
+      const text = String(value || '-').trim();
+      if (!text || text === '-') return '-';
+      return text.length > 18 ? `${text.slice(0, 17)}...` : text;
+    }
+
+    function statusInitial(status) {
+      const normalized = String(status || 'healthy').toLowerCase();
+      if (normalized === 'pathology') return 'P';
+      if (normalized === 'restored') return 'R';
+      if (normalized === 'missing') return 'M';
+      return 'H';
+    }
+
+    function getTooth(id) {
+      const key = String(id);
+      if (!state.teeth.has(key)) {
+        state.teeth.set(key, {
+          id: key,
+          jaw: jawOf(key),
+          quadrant: quadrantOf(key),
+          name: '',
+          category: isFdiToothId(key) ? 'Natural' : 'Structure',
+          status: 'healthy',
+          restoration: '-',
+          pathology: '-',
+          center: null,
+          meshStats: {},
+          metadata: {},
+          object: null
+        });
+      }
+      return state.teeth.get(key);
+    }
+
+    function pickObjectValue(obj, keys) {
+      if (!obj || typeof obj !== 'object') return undefined;
+      for (const key of keys) {
+        if (obj[key] !== undefined && obj[key] !== null && obj[key] !== '') return obj[key];
+      }
+      return undefined;
+    }
+
+    function findNestedToothEntries(raw) {
+      if (!raw || typeof raw !== 'object') return [];
+      if (Array.isArray(raw)) return raw;
+      for (const key of ['teeth', 'tooths', 'tooth_stats', 'stats', 'annotations', 'objects', 'meshes', 'labels', 'instances']) {
+        if (Array.isArray(raw[key])) return raw[key];
+      }
+      return Object.entries(raw)
+        .filter(([key, value]) => parseSegmentationId(key) && value && typeof value === 'object')
+        .map(([key, value]) => ({ ...value, id: value.id ?? key }));
+    }
+
+    function applyMetadata(raw) {
+      state.metadataRaw = raw;
+      for (const entry of findNestedToothEntries(raw)) {
+        const id = parseSegmentationId(pickObjectValue(entry, ['fdi', 'fdi_id', 'tooth_id', 'toothId', 'label', 'id', 'name']));
+        if (!id) continue;
+        const tooth = getTooth(id);
+        tooth.metadata = entry;
+        tooth.name = pickObjectValue(entry, ['name', 'label_name', 'tooth_name']) || tooth.name;
+        tooth.category = pickObjectValue(entry, ['category', 'type', 'class']) || tooth.category;
+        tooth.jaw = jawFromEntry(entry, id);
+        tooth.center = normalizeCenter(pickObjectValue(entry, ['voxel_center', 'center_voxel', 'centroid_voxel', 'centroid', 'center', 'bbox_center']));
+        tooth.meshStats = {
+          vertices: pickObjectValue(entry, ['vertices', 'vertex_count']),
+          faces: pickObjectValue(entry, ['faces', 'face_count', 'triangles']),
+          volume: pickObjectValue(entry, ['volume', 'volume_mm3']),
+          surface: pickObjectValue(entry, ['surface_area', 'surface_area_mm2', 'area'])
+        };
+        const restoration = pickObjectValue(entry, ['restoration_type', 'restoration', 'filling', 'crown', 'rct', 'implant']);
+        const pathology = pickObjectValue(entry, ['pathology_description', 'pathology', 'decay', 'infection', 'bone_loss', 'lesion']);
+        if (restoration || pathology || entry.status || tooth.category === 'Restoration') {
+          tooth.status = normalizeStatus(entry.status, entry);
+          tooth.restoration = restoration || (tooth.category === 'Restoration' ? tooth.name || tooth.category : tooth.restoration) || '-';
+          tooth.pathology = pathology || tooth.pathology || '-';
+        }
+      }
+      if (raw) updateConditionSource('mesh_metadata.json or loaded Metadata / Stats JSON');
+      reconcileMeshesWithTeeth();
+      drawAllSlices();
+      renderToothTable();
+      updateSelectedPanel();
+    }
+
+    function applyStats(raw, sourceName = 'tooth_stats.json or loaded Metadata / Stats JSON') {
+      state.statsRaw = raw;
+      updateConditionSource(sourceName);
+      const entries = findNestedToothEntries(raw);
+      const normalizedEntries = entries.length ? entries : Object.entries(raw || {}).map(([id, value]) => ({ ...(typeof value === 'object' ? value : { status: value }), id }));
+      for (const entry of normalizedEntries) {
+        const id = parseSegmentationId(pickObjectValue(entry, ['fdi', 'fdi_id', 'tooth_id', 'toothId', 'label', 'id', 'name']));
+        if (!id) continue;
+        const tooth = getTooth(id);
+        const merged = { ...tooth.metadata, ...entry, category: tooth.category || entry.category };
+        tooth.status = normalizeStatus(entry.status, merged);
+        tooth.restoration = pickObjectValue(entry, ['restoration_type', 'restoration', 'filling', 'crown', 'rct', 'implant']) || tooth.restoration || '-';
+        tooth.pathology = pickObjectValue(entry, ['pathology_description', 'pathology', 'decay', 'infection', 'bone_loss', 'lesion']) || tooth.pathology || '-';
+      }
+      add3DLabels();
+      recolorMeshes();
+      drawAllSlices();
+      renderToothTable();
+      updateSelectedPanel();
+    }
+
+    function normalizeCenter(value) {
+      if (!value) return null;
+      if (Array.isArray(value) && value.length >= 3) return value.slice(0, 3).map(Number);
+      if (typeof value === 'object') {
+        const x = pickObjectValue(value, ['x', 'i', '0']);
+        const y = pickObjectValue(value, ['y', 'j', '1']);
+        const z = pickObjectValue(value, ['z', 'k', '2']);
+        if ([x, y, z].every((v) => v !== undefined)) return [Number(x), Number(y), Number(z)];
+      }
+      return null;
+    }
+
+    function parseNifti(buffer) {
+      let bytes = new Uint8Array(buffer);
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = decompressSync(bytes);
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const sizeofLittle = dv.getInt32(0, true);
+      const sizeofBig = dv.getInt32(0, false);
+      const little = sizeofLittle === 348 || sizeofLittle === 540 ? true : sizeofBig === 348 || sizeofBig === 540 ? false : true;
+      const dim = [];
+      for (let i = 0; i < 8; i += 1) dim.push(dv.getInt16(40 + i * 2, little));
+      const nx = dim[1];
+      const ny = dim[2];
+      const nz = dim[3];
+      const datatype = dv.getInt16(70, little);
+      const bitpix = dv.getInt16(72, little);
+      const pixdim = [];
+      for (let i = 0; i < 8; i += 1) pixdim.push(dv.getFloat32(76 + i * 4, little) || 1);
+      const voxOffset = Math.floor(dv.getFloat32(108, little) || 352);
+      const slope = dv.getFloat32(112, little) || 1;
+      const intercept = dv.getFloat32(116, little) || 0;
+      const count = nx * ny * nz;
+      const dataBytes = bytes.buffer.slice(bytes.byteOffset + voxOffset, bytes.byteOffset + voxOffset + count * (bitpix / 8));
+      let typed;
+      if (datatype === 2) typed = new Uint8Array(dataBytes);
+      else if (datatype === 4) typed = new Int16Array(dataBytes);
+      else if (datatype === 8) typed = new Int32Array(dataBytes);
+      else if (datatype === 16) typed = new Float32Array(dataBytes);
+      else if (datatype === 64) typed = new Float64Array(dataBytes);
+      else if (datatype === 512) typed = new Uint16Array(dataBytes);
+      else if (datatype === 768) typed = new Uint32Array(dataBytes);
+      else throw new Error(`Unsupported NIfTI datatype ${datatype}`);
+      return { data: typed, nx, ny, nz, spacing: [pixdim[1], pixdim[2], pixdim[3]], slope, intercept, datatype };
+    }
+
+    function indexOf(x, y, z) {
+      return z * state.dims[0] * state.dims[1] + y * state.dims[0] + x;
+    }
+
+    function scaledValue(volume, index) {
+      return volume.data[index] * volume.slope + volume.intercept;
+    }
+
+    function estimateWindow(volume) {
+      const total = volume.data.length;
+      const sampleCount = Math.min(60000, total);
+      const step = Math.max(1, Math.floor(total / sampleCount));
+      const values = [];
+      for (let i = 0; i < total; i += step) values.push(scaledValue(volume, i));
+      values.sort((a, b) => a - b);
+      const p02 = values[Math.floor(values.length * 0.02)] ?? 0;
+      const p98 = values[Math.floor(values.length * 0.98)] ?? 1;
+      return p98 > p02 ? { min: p02, max: p98 } : { min: p02, max: p02 + 1 };
+    }
+
+    function setVolume(parsed) {
+      state.volume = parsed;
+      state.dims = [parsed.nx, parsed.ny, parsed.nz];
+      state.spacing = parsed.spacing;
+      state.current = {
+        x: Math.floor(parsed.nx / 2),
+        y: Math.floor(parsed.ny / 2),
+        z: Math.floor(parsed.nz / 2)
+      };
+      state.autoWindow = estimateWindow(parsed);
+      planes.axial.slider.max = parsed.nz - 1;
+      planes.coronal.slider.max = parsed.ny - 1;
+      planes.sagittal.slider.max = parsed.nx - 1;
+      syncSliders();
+      drawAllSlices();
+      fitMeshToView();
+    }
+
+    function setMask(kind, parsed) {
+      if (state.volume && (parsed.nx !== state.dims[0] || parsed.ny !== state.dims[1] || parsed.nz !== state.dims[2])) {
+        toast(`${kind} mask dimensions do not match the scan.`);
+      }
+      state.masks[kind] = parsed;
+      drawAllSlices();
+    }
+
+    function maskValueAt(x, y, z) {
+      const idx = indexOf(x, y, z);
+      const full = state.masks.full?.data[idx] ?? 0;
+      const upper = state.masks.upper?.data[idx] ?? 0;
+      const lower = state.masks.lower?.data[idx] ?? 0;
+      return Number(full || upper || lower || 0);
+    }
+
+    function shouldShowMaskValue(value) {
+      const id = parseSegmentationId(value);
+      if (!id) return value !== 0;
+      const jaw = state.teeth.get(String(id))?.jaw || jawOf(id);
+      return (jaw === 'Maxilla' && state.showUpper) || (jaw === 'Mandible' && state.showLower) || jaw === 'Unknown';
+    }
+
+    function maskColor(value) {
+      const id = parseSegmentationId(value);
+      if (id && state.selectedTooth === id) return '#f8fafc';
+      const tooth = id ? state.teeth.get(String(id)) || getTooth(id) : null;
+      return tooth ? meshColorForItem(tooth, false) : STATUS_COLORS.unknown;
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+    }
+
+    function planeToVoxel(plane, px, py, width, height) {
+      const [nx, ny, nz] = state.dims;
+      if (plane === 'axial') {
+        return {
+          x: clamp(Math.floor((px / width) * nx), 0, nx - 1),
+          y: clamp(Math.floor(((height - 1 - py) / height) * ny), 0, ny - 1),
+          z: state.current.z
+        };
+      }
+      if (plane === 'coronal') {
+        return {
+          x: clamp(Math.floor((px / width) * nx), 0, nx - 1),
+          y: state.current.y,
+          z: clamp(Math.floor(((height - 1 - py) / height) * nz), 0, nz - 1)
+        };
+      }
+      return {
+        x: state.current.x,
+        y: clamp(Math.floor(((height - 1 - py) / height) * ny), 0, ny - 1),
+        z: clamp(Math.floor((px / width) * nz), 0, nz - 1)
+      };
+    }
+
+    function voxelToPlane(plane, voxel, width, height) {
+      const [nx, ny, nz] = state.dims;
+      if (plane === 'axial') return { x: (voxel.x / Math.max(1, nx - 1)) * width, y: height - (voxel.y / Math.max(1, ny - 1)) * height };
+      if (plane === 'coronal') return { x: (voxel.x / Math.max(1, nx - 1)) * width, y: height - (voxel.z / Math.max(1, nz - 1)) * height };
+      return { x: (voxel.z / Math.max(1, nz - 1)) * width, y: height - (voxel.y / Math.max(1, ny - 1)) * height };
+    }
+
+    function drawSlice(planeName) {
+      const plane = planes[planeName];
+      const canvas = plane.canvas;
+      const ctx = plane.ctx;
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+      if (!state.volume) {
+        ctx.fillStyle = '#050607';
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Load scan_preprocessed.nii.gz', width / 2, height / 2);
+        return;
+      }
+
+      const image = ctx.createImageData(width, height);
+      const data = image.data;
+      const range = state.autoWindow.max - state.autoWindow.min;
+      const windowScale = Number(el.windowInput.value);
+      const levelScale = Number(el.levelInput.value);
+      const windowWidth = Math.max(1, range * (0.08 + windowScale * 1.92));
+      const center = state.autoWindow.min + range * levelScale;
+      const min = center - windowWidth / 2;
+      const max = center + windowWidth / 2;
+      const opacity = Number(el.maskOpacity.value);
+
+      for (let j = 0; j < height; j += 1) {
+        for (let i = 0; i < width; i += 1) {
+          const voxel = planeToVoxel(planeName, i, j, width, height);
+          const idx = indexOf(voxel.x, voxel.y, voxel.z);
+          const value = scaledValue(state.volume, idx);
+          const gray = clamp(Math.round(((value - min) / (max - min)) * 255), 0, 255);
+          const off = (j * width + i) * 4;
+          data[off] = gray;
+          data[off + 1] = gray;
+          data[off + 2] = gray;
+          data[off + 3] = 255;
+
+          const mask = maskValueAt(voxel.x, voxel.y, voxel.z);
+          if (mask && shouldShowMaskValue(mask)) {
+            const [r, g, b] = hexToRgb(maskColor(mask));
+            data[off] = Math.round(gray * (1 - opacity) + r * opacity);
+            data[off + 1] = Math.round(gray * (1 - opacity) + g * opacity);
+            data[off + 2] = Math.round(gray * (1 - opacity) + b * opacity);
+          }
+        }
+      }
+
+      ctx.putImageData(image, 0, 0);
+      drawCrosshair(ctx, planeName, width, height);
+      drawMeasurement(ctx, planeName, width, height);
+    }
+
+    function drawCrosshair(ctx, planeName, width, height) {
+      const p = voxelToPlane(planeName, state.current, width, height);
+      ctx.save();
+      ctx.strokeStyle = '#5eead4';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(p.x, 0);
+      ctx.lineTo(p.x, height);
+      ctx.moveTo(0, p.y);
+      ctx.lineTo(width, p.y);
+      ctx.stroke();
+      if (state.selectedTooth) {
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.strokeText(state.selectedTooth, p.x + 9, p.y - 9);
+        ctx.fillText(state.selectedTooth, p.x + 9, p.y - 9);
+      }
+      ctx.restore();
+    }
+
+    function drawMeasurement(ctx, planeName, width, height) {
+      const measurement = state.measurements[planeName];
+      if (!measurement?.points?.length) return;
+      ctx.save();
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      const points = measurement.points.map((voxel) => voxelToPlane(planeName, voxel, width, height));
+      for (const point of points) {
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (points.length === 2) {
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        ctx.lineTo(points[1].x, points[1].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawAllSlices() {
+      for (const planeName of Object.keys(planes)) drawSlice(planeName);
+      updateVolumeSlicePlanes();
+      updateVoxelReadout();
+    }
+
+    function updateVolumeSlicePlanes() {
+      if (!state.volume) {
+        volumeSliceGroup.visible = false;
+        return;
+      }
+      volumeSliceGroup.visible = state.showVolumeSlices;
+      const [nx, ny, nz] = state.dims;
+      const specs = {
+        axial: {
+          canvas: planes.axial.canvas,
+          width: nx,
+          height: ny,
+          position: [0, 0, state.current.z - nz / 2],
+          rotation: [0, 0, 0]
+        },
+        coronal: {
+          canvas: planes.coronal.canvas,
+          width: nx,
+          height: nz,
+          position: [0, state.current.y - ny / 2, 0],
+          rotation: [Math.PI / 2, 0, 0]
+        },
+        sagittal: {
+          canvas: planes.sagittal.canvas,
+          width: nz,
+          height: ny,
+          position: [state.current.x - nx / 2, 0, 0],
+          rotation: [0, Math.PI / 2, 0]
+        }
+      };
+
+      Object.entries(specs).forEach(([name, spec]) => {
+        if (!volumeSliceMeshes[name]) {
+          const texture = new THREE.CanvasTexture(spec.canvas);
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.minFilter = THREE.LinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          const material = new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            opacity: 0.42,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          });
+          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(spec.width, spec.height), material);
+          volumeSliceMeshes[name] = mesh;
+          volumeSliceGroup.add(mesh);
+        }
+        const mesh = volumeSliceMeshes[name];
+        mesh.position.set(...spec.position);
+        mesh.rotation.set(...spec.rotation);
+        mesh.material.map.needsUpdate = true;
+      });
+    }
+
+    function syncSliders() {
+      planes.axial.slider.value = state.current.z;
+      planes.coronal.slider.value = state.current.y;
+      planes.sagittal.slider.value = state.current.x;
+      planes.axial.value.textContent = `${state.current.z} / ${state.dims[2] - 1}`;
+      planes.coronal.value.textContent = `${state.current.y} / ${state.dims[1] - 1}`;
+      planes.sagittal.value.textContent = `${state.current.x} / ${state.dims[0] - 1}`;
+    }
+
+    function updateVoxelReadout() {
+      const { x, y, z } = state.current;
+      el.voxelReadout.textContent = `x ${x}, y ${y}, z ${z}`;
+    }
+
+    function setCurrentVoxel(voxel) {
+      if (!state.volume) return;
+      state.current.x = clamp(Math.round(voxel.x), 0, state.dims[0] - 1);
+      state.current.y = clamp(Math.round(voxel.y), 0, state.dims[1] - 1);
+      state.current.z = clamp(Math.round(voxel.z), 0, state.dims[2] - 1);
+      syncSliders();
+      drawAllSlices();
+    }
+
+    function inferToothIdFromObject(object) {
+      let node = object;
+      while (node) {
+        const fromData = parseSegmentationId(node.userData?.fdi || node.userData?.tooth_id || node.userData?.label || node.userData?.name);
+        if (fromData) return fromData;
+        const fromName = parseSegmentationId(node.name);
+        if (fromName) return fromName;
+        node = node.parent;
+      }
+      return null;
+    }
+
+    function materialForTooth(tooth, selected = false, hovered = false) {
+      const color = meshColorForItem(tooth, selected);
+      const isRestoration = tooth?.status === 'restored' || tooth?.category === 'Restoration';
+      const isAnatomical = tooth?.category === 'Anatomical';
+      const baseOpacity = Number(el.meshOpacity.value);
+      return new THREE.MeshStandardMaterial({
+        color,
+        roughness: isRestoration ? 0.34 : 0.58,
+        metalness: isRestoration ? 0.12 : 0.04,
+        transparent: baseOpacity < 1 || isAnatomical,
+        opacity: isAnatomical ? Math.min(baseOpacity, 0.5) : baseOpacity,
+        emissive: selected || hovered || isRestoration ? new THREE.Color(color).multiplyScalar(isRestoration ? 0.42 : 0.35) : new THREE.Color(0x000000),
+        emissiveIntensity: selected ? 0.85 : hovered ? 0.48 : isRestoration ? 0.32 : 0
+      });
+    }
+
+    function reconcileMeshesWithTeeth() {
+      state.toothObjects.forEach((objects, id) => {
+        const tooth = getTooth(id);
+        for (const object of objects) {
+          object.userData.tooth = tooth;
+          const target = classifyJawGroup(id);
+          if (target && object.parent !== target) target.add(object);
+        }
+        tooth.object = objects[0] || null;
+      });
+      add3DLabels();
+      recolorMeshes();
+    }
+
+    function classifyJawGroup(id) {
+      const jaw = state.teeth.get(String(id))?.jaw || jawOf(id);
+      if (jaw === 'Maxilla') return state.jawGroups.upper;
+      if (jaw === 'Mandible') return state.jawGroups.lower;
+      return state.jawGroups.unknown;
+    }
+
+    function clearMesh() {
+      meshRoot.clear();
+      state.meshObjects = [];
+      state.toothObjects.clear();
+      state.labelObjects = [];
+      state.jawLabelObjects = [];
+      state.jawGroups.upper = new THREE.Group();
+      state.jawGroups.lower = new THREE.Group();
+      state.jawGroups.unknown = new THREE.Group();
+      state.jawGroups.upper.name = 'Maxilla';
+      state.jawGroups.lower.name = 'Mandible';
+      state.jawGroups.unknown.name = 'Unclassified';
+      meshRoot.add(state.jawGroups.upper, state.jawGroups.lower, state.jawGroups.unknown);
+    }
+
+    function loadMeshArrayBuffer(buffer) {
+      clearMesh();
+      const loader = new GLTFLoader();
+      loader.parse(buffer, '', (gltf) => {
+        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.traverse((object) => {
+          if (!object.isMesh) return;
+          const id = inferToothIdFromObject(object);
+          const clone = object.clone();
+          clone.geometry = object.geometry.clone();
+          clone.geometry.applyMatrix4(object.matrixWorld);
+          clone.geometry.computeBoundingBox();
+          clone.geometry.computeBoundingSphere();
+          clone.position.set(0, 0, 0);
+          clone.rotation.set(0, 0, 0);
+          clone.scale.set(1, 1, 1);
+          clone.updateMatrix();
+          clone.userData.toothId = id;
+          if (id) {
+            const tooth = getTooth(id);
+            clone.userData.tooth = tooth;
+            if (!state.toothObjects.has(id)) state.toothObjects.set(id, []);
+            state.toothObjects.get(id).push(clone);
+            classifyJawGroup(id).add(clone);
+          } else {
+            state.jawGroups.unknown.add(clone);
+          }
+          state.meshObjects.push(clone);
+        });
+        fitMeshToView();
+        separator.visible = true;
+        el.empty3d.style.display = state.meshObjects.length ? 'none' : 'grid';
+        reconcileMeshesWithTeeth();
+        updateJawTransforms();
+        toast(`Loaded ${state.meshObjects.length} mesh parts.`);
+      }, (error) => {
+        console.error(error);
+        toast('Could not parse segmentation_meshes.glb.');
+      });
+    }
+
+    function fitMeshToView() {
+      const box = new THREE.Box3().setFromObject(meshRoot);
+      if (box.isEmpty()) return;
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      meshRoot.position.sub(center);
+      separator.position.set(0, 0, 0);
+      const maxDim = Math.max(size.x, size.y, size.z, 1);
+      camera.position.set(maxDim * 0.9, maxDim * 0.75, maxDim * 1.3);
+      camera.near = maxDim / 100;
+      camera.far = maxDim * 10;
+      camera.updateProjectionMatrix();
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+
+    function expandLocalMeshBox(box, object) {
+      if (!object.geometry) return;
+      if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+      const geometryBox = object.geometry.boundingBox;
+      if (geometryBox) box.union(geometryBox);
+    }
+
+    function add3DLabels() {
+      for (const label of state.labelObjects) label.parent?.remove(label);
+      state.labelObjects = [];
+      for (const label of state.jawLabelObjects) label.parent?.remove(label);
+      state.jawLabelObjects = [];
+      return;
+      const labelIndexByJaw = { Maxilla: 0, Mandible: 0, Unknown: 0 };
+      Array.from(state.teeth.values()).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })).forEach((tooth) => {
+        const objects = state.toothObjects.get(tooth.id);
+        if (!objects?.length) return;
+        
+        const box = new THREE.Box3();
+        objects.forEach((object) => expandLocalMeshBox(box, object));
+        if (box.isEmpty()) return;
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const index = labelIndexByJaw[tooth.jaw] || 0;
+        labelIndexByJaw[tooth.jaw] = index + 1;
+        const jawDirection = tooth.jaw === 'Mandible' ? -1 : 1;
+        const quadrantDirection = tooth.quadrant === 1 || tooth.quadrant === 4 ? -1 : 1;
+        center.y += jawDirection * (Math.max(size.y * 0.5, 3) + 7);
+        center.x += quadrantDirection * Math.min(Math.max(size.x * 0.18, 2), 9);
+        center.z += (index % 2 === 0 ? -1 : 1) * 3;
+        
+        const div = document.createElement('div');
+        div.className = 'label2d';
+        div.setAttribute('aria-label', `${labelTitleForItem(tooth)}, ${conditionLabel(tooth)}, ${tooth.jaw}`);
+        
+        const idSpan = document.createElement('span');
+        idSpan.className = 'label-id';
+        idSpan.textContent = labelTitleForItem(tooth);
+        div.appendChild(idSpan);
+        
+        const conditionWrap = document.createElement('div');
+        conditionWrap.className = 'label-conditions';
+        const addConditionPill = (kind, text) => {
+          const condition = document.createElement('span');
+          condition.className = `label-condition ${kind}`;
+          condition.textContent = text;
+          conditionWrap.appendChild(condition);
+        };
+        const hasPathology = tooth.status === 'pathology' || (tooth.pathology && tooth.pathology !== '-');
+        const hasRestoration = tooth.status === 'restored' || (tooth.restoration && tooth.restoration !== '-');
+        if (tooth.status === 'missing') {
+          addConditionPill('missing', 'Missing');
+        } else {
+          if (hasPathology) addConditionPill('pathology', 'Pathology');
+          if (hasRestoration) addConditionPill('restored', 'Restoration');
+          if (!hasPathology && !hasRestoration) addConditionPill('healthy', 'Healthy');
+        }
+        div.appendChild(conditionWrap);
+        
+        const label = new CSS2DObject(div);
+        label.position.copy(center);
+        label.visible = state.showLabels;
+        objects[0].parent.add(label);
+        state.labelObjects.push(label);
+      });
+      addJawLabels();
+    }
+
+    function addJawLabels() {
+      for (const label of state.jawLabelObjects) label.parent?.remove(label);
+      state.jawLabelObjects = [];
+      for (const [key, name] of [['upper', 'Upper jaw (maxilla)'], ['lower', 'Lower jaw (mandible)']]) {
+        const group = state.jawGroups[key];
+        if (!group) continue;
+        const meshes = group.children.filter((child) => child.isMesh);
+        if (!meshes.length) continue;
+        const box = new THREE.Box3();
+        meshes.forEach((mesh) => expandLocalMeshBox(box, mesh));
+        if (box.isEmpty()) continue;
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        center.x -= size.x * 0.5 + 18;
+        center.y += key === 'upper' ? size.y * 0.5 + 18 : -size.y * 0.5 - 18;
+        center.z += size.z * 0.15;
+
+        const div = document.createElement('div');
+        div.className = 'jaw-label2d';
+        div.textContent = name;
+        const label = new CSS2DObject(div);
+        label.position.copy(center);
+        label.visible = state.showLabels;
+        group.add(label);
+        state.jawLabelObjects.push(label);
+      }
+    }
+
+    function recolorMeshes() {
+      state.meshObjects.forEach((object) => {
+        const id = object.userData.toothId;
+        if (!id) return;
+        object.material = materialForTooth(getTooth(id), state.selectedTooth === id, state.hoveredTooth === id);
+      });
+    }
+
+    function updateJawTransforms() {
+      const separation = Number(el.jawSeparation.value);
+      state.jawGroups.upper.position.y = separation / 2;
+      state.jawGroups.lower.position.y = -separation / 2;
+      state.jawGroups.upper.rotation.z = THREE.MathUtils.degToRad(Number(el.upperRotate.value));
+      state.jawGroups.lower.rotation.z = THREE.MathUtils.degToRad(Number(el.lowerRotate.value));
+      state.jawGroups.upper.visible = state.showUpper;
+      state.jawGroups.lower.visible = state.showLower;
+      separator.visible = state.meshObjects.length > 0;
+      volumeSliceGroup.visible = state.showVolumeSlices && Boolean(state.volume);
+      el.jawSeparationValue.textContent = `${separation} mm split`;
+    }
+
+    function selectTooth(id, syncSlices = true) {
+      if (!id) return;
+      const tooth = getTooth(id);
+      state.selectedTooth = tooth.id;
+      if (syncSlices) syncSlicesToTooth(tooth);
+      recolorMeshes();
+      updateSelectedPanel();
+      renderToothTable();
+      drawAllSlices();
+    }
+
+    function syncSlicesToTooth(tooth) {
+      if (!state.volume) return;
+      let center = tooth.center;
+      if (!center && tooth.object) {
+        const box = new THREE.Box3().setFromObject(tooth.object);
+        const c = box.getCenter(new THREE.Vector3());
+        center = [
+          Math.round(state.dims[0] / 2 + c.x),
+          Math.round(state.dims[1] / 2 + c.y),
+          Math.round(state.dims[2] / 2 + c.z)
+        ];
+      }
+      if (center) setCurrentVoxel({ x: center[0], y: center[1], z: center[2] });
+    }
+
+    function updateSelectedPanel() {
+      const tooth = state.selectedTooth ? getTooth(state.selectedTooth) : null;
+      if (!tooth) {
+        el.selectedToothId.textContent = '--';
+        el.selectedToothName.textContent = 'No tooth selected';
+        el.selectedStatus.textContent = 'Missing';
+        el.selectedStatus.className = 'badge missing';
+        el.selectedJaw.textContent = '-';
+        el.selectedQuadrant.textContent = '-';
+        el.selectedRestoration.textContent = '-';
+        el.selectedRestorationChip.textContent = '-';
+        el.selectedPathology.textContent = '-';
+        el.selectedPathologyChip.textContent = '-';
+        el.selectedVoxel.textContent = '-';
+        el.selectedStats.textContent = '-';
+        return;
+      }
+      el.selectedToothId.textContent = tooth.id;
+      el.selectedToothName.textContent = itemDisplayName(tooth);
+      el.selectedStatus.textContent = statusLabel(tooth.status);
+      el.selectedStatus.className = `badge ${tooth.status}`;
+      el.selectedJaw.textContent = tooth.jaw;
+      el.selectedQuadrant.textContent = quadrantName(tooth.id);
+      el.selectedRestoration.textContent = tooth.restoration || '-';
+      el.selectedRestorationChip.textContent = tooth.restoration && tooth.restoration !== '-' ? tooth.restoration : 'None recorded';
+      el.selectedPathology.textContent = tooth.pathology || '-';
+      el.selectedPathologyChip.textContent = tooth.pathology && tooth.pathology !== '-' ? tooth.pathology : 'None recorded';
+      el.selectedVoxel.textContent = tooth.center ? tooth.center.map((v) => Math.round(v)).join(', ') : '-';
+      const stats = Object.entries(tooth.meshStats || {})
+        .filter(([, value]) => value !== undefined && value !== null && value !== '')
+        .map(([key, value]) => `${key}: ${value}`)
+        .join('; ');
+      el.selectedStats.textContent = [tooth.category ? `category: ${tooth.category}` : '', stats].filter(Boolean).join('; ') || '-';
+    }
+
+    function renderToothTable() {
+      const rows = Array.from(state.teeth.values()).sort((a, b) => {
+        const key = state.sort.key;
+        const av = String(a[key] || '');
+        const bv = String(b[key] || '');
+        return av.localeCompare(bv, undefined, { numeric: true }) * state.sort.dir;
+      });
+      el.toothCount.textContent = `${rows.length} teeth`;
+      el.toothTable.innerHTML = rows.map((tooth) => {
+        const color = meshColorForItem(tooth, false);
+        const selected = state.selectedTooth === tooth.id ? ' class="selected"' : '';
+        const displayId = labelTitleForItem(tooth);
+        return `<tr data-id="${escapeHtml(tooth.id)}"${selected}>
+          <td title="${escapeHtml(displayId)}"><strong>${escapeHtml(displayId)}</strong></td>
+          <td>${escapeHtml(tooth.jaw)}</td>
+          <td><span class="status-dot" style="background:${color}"></span>${escapeHtml(statusLabel(tooth.status))}</td>
+          <td title="${escapeHtml(tooth.restoration || '-')}">${escapeHtml(shortCondition(tooth.restoration))}</td>
+          <td title="${escapeHtml(tooth.pathology || '-')}">${escapeHtml(shortCondition(tooth.pathology))}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function updatePointer(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function intersectTooth(event) {
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(state.meshObjects, true);
+      return hits.find((hit) => hit.object.userData.toothId)?.object || null;
+    }
+
+    function showTooltip(event, tooth) {
+      if (!tooth) {
+        el.tooltip.classList.remove('visible');
+        return;
+      }
+      const details = [
+        labelTitleForItem(tooth),
+        tooth.jaw,
+        conditionLabel(tooth),
+        tooth.restoration && tooth.restoration !== '-' ? `Restoration: ${tooth.restoration}` : null,
+        tooth.pathology && tooth.pathology !== '-' ? `Pathology: ${tooth.pathology}` : null
+      ].filter(Boolean);
+      el.tooltip.innerHTML = escapeHtml(details.join(' · '));
+      el.tooltip.style.left = `${event.clientX}px`;
+      el.tooltip.style.top = `${event.clientY}px`;
+      el.tooltip.classList.add('visible');
+    }
+
+    function resizeRenderer() {
+      const rect = el.viewer3d.getBoundingClientRect();
+      const width = Math.max(1, Math.floor(rect.width));
+      const height = Math.max(1, Math.floor(rect.height));
+      renderer.setSize(width, height, false);
+      labelRenderer.setSize(width, height);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+
+    async function fetchArrayBuffer(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+      return response.arrayBuffer();
+    }
+
+    async function tryLoadDefaults() {
+      const missing = [];
+      setLoadState('Loading default assets...');
+      try {
+        setVolume(parseNifti(await fetchArrayBuffer(DEFAULTS.scan)));
+      } catch (error) {
+        missing.push('scan_preprocessed.nii.gz');
+      }
+      for (const [kind, url, name] of [
+        ['full', DEFAULTS.fullMask, 'mask_full.nii.gz'],
+        ['upper', DEFAULTS.upperMask, 'mask_upper.nii.gz'],
+        ['lower', DEFAULTS.lowerMask, 'mask_lower.nii.gz']
+      ]) {
+        try {
+          setMask(kind, parseNifti(await fetchArrayBuffer(url)));
+        } catch (error) {
+          missing.push(name);
+        }
+      }
+      try {
+        applyMetadata(await (await fetch(DEFAULTS.metadata)).json());
+      } catch (error) {
+        missing.push('mesh_metadata.json');
+      }
+      try {
+        applyStats(await (await fetch(DEFAULTS.stats)).json(), 'tooth_stats.json');
+      } catch (error) {
+        missing.push('tooth_stats.json');
+      }
+      try {
+        loadMeshArrayBuffer(await fetchArrayBuffer(DEFAULTS.mesh));
+      } catch (error) {
+        missing.push('segmentation_meshes.glb');
+      }
+      setLoadState(missing.length ? `Manual load available for: ${missing.join(', ')}` : 'All assets loaded');
+      renderToothTable();
+    }
+
+    function readFileAsArrayBuffer(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+      });
+    }
+
+    function wireEvents() {
+      document.getElementById('scanInput').addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        setVolume(parseNifti(await readFileAsArrayBuffer(file)));
+        toast(`Loaded ${file.name}`);
+      });
+      document.getElementById('fullMaskInput').addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        setMask('full', parseNifti(await readFileAsArrayBuffer(file)));
+        toast(`Loaded ${file.name}`);
+      });
+      document.getElementById('upperMaskInput').addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        setMask('upper', parseNifti(await readFileAsArrayBuffer(file)));
+        toast(`Loaded ${file.name}`);
+      });
+      document.getElementById('lowerMaskInput').addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        setMask('lower', parseNifti(await readFileAsArrayBuffer(file)));
+        toast(`Loaded ${file.name}`);
+      });
+      document.getElementById('meshInput').addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        loadMeshArrayBuffer(await readFileAsArrayBuffer(file));
+      });
+      document.getElementById('jsonInput').addEventListener('change', async (event) => {
+        for (const file of event.target.files) {
+          const json = JSON.parse(await readFileAsText(file));
+          if (/stat/i.test(file.name)) applyStats(json, file.name);
+          else applyMetadata(json);
+          toast(`Loaded ${file.name}`);
+        }
+      });
+
+      Object.entries(planes).forEach(([planeName, plane]) => {
+        plane.slider.addEventListener('input', () => {
+          const axis = plane.axis;
+          state.current[axis] = Number(plane.slider.value);
+          syncSliders();
+          drawAllSlices();
+        });
+        plane.canvas.addEventListener('click', (event) => {
+          const rect = plane.canvas.getBoundingClientRect();
+          const px = (event.clientX - rect.left) / rect.width * plane.canvas.width;
+          const py = (event.clientY - rect.top) / rect.height * plane.canvas.height;
+          const voxel = planeToVoxel(planeName, px, py, plane.canvas.width, plane.canvas.height);
+          if (state.measurementMode === planeName) {
+            const measurement = state.measurements[planeName] || { points: [] };
+            measurement.points.push(voxel);
+            if (measurement.points.length > 2) measurement.points = [voxel];
+            state.measurements[planeName] = measurement;
+            updateMeasurementReadout(planeName);
+          }
+          setCurrentVoxel(voxel);
+          const mask = maskValueAt(voxel.x, voxel.y, voxel.z);
+          const id = parseSegmentationId(mask);
+          if (id) selectTooth(id, false);
+        });
+        plane.measureButton.addEventListener('click', () => {
+          state.measurementMode = state.measurementMode === planeName ? null : planeName;
+          Object.entries(planes).forEach(([name, item]) => item.measureButton.classList.toggle('active', state.measurementMode === name));
+        });
+      });
+
+      for (const control of [el.maskOpacity, el.windowInput, el.levelInput]) control.addEventListener('input', drawAllSlices);
+      document.getElementById('clearMeasurement').addEventListener('click', () => {
+        state.measurements = {};
+        Object.keys(planes).forEach(updateMeasurementReadout);
+        drawAllSlices();
+      });
+      document.getElementById('syncToSelected').addEventListener('click', () => {
+        if (state.selectedTooth) syncSlicesToTooth(getTooth(state.selectedTooth));
+      });
+
+      el.upperToggle.addEventListener('click', () => {
+        state.showUpper = !state.showUpper;
+        el.upperToggle.classList.toggle('active', state.showUpper);
+        updateJawTransforms();
+        drawAllSlices();
+      });
+      el.lowerToggle.addEventListener('click', () => {
+        state.showLower = !state.showLower;
+        el.lowerToggle.classList.toggle('active', state.showLower);
+        updateJawTransforms();
+        drawAllSlices();
+      });
+      el.volumeToggle.addEventListener('click', () => {
+        state.showVolumeSlices = !state.showVolumeSlices;
+        el.volumeToggle.classList.toggle('active', state.showVolumeSlices);
+        updateVolumeSlicePlanes();
+      });
+      for (const control of [el.jawSeparation, el.upperRotate, el.lowerRotate]) control.addEventListener('input', updateJawTransforms);
+      el.meshOpacity.addEventListener('input', recolorMeshes);
+      document.getElementById('resetCamera').addEventListener('click', fitMeshToView);
+      document.getElementById('toggleLabels').addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        document.getElementById('toggleLabels').classList.toggle('active', state.showLabels);
+        state.labelObjects.forEach(l => l.visible = state.showLabels);
+        state.jawLabelObjects.forEach(l => l.visible = state.showLabels);
+      });
+      document.getElementById('exportShot').addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = `cbct-3d-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+        link.href = renderer.domElement.toDataURL('image/png');
+        link.click();
+      });
+
+      renderer.domElement.addEventListener('pointermove', (event) => {
+        const object = intersectTooth(event);
+        const id = object?.userData.toothId || null;
+        if (state.hoveredTooth !== id) {
+          state.hoveredTooth = id;
+          recolorMeshes();
+        }
+        showTooltip(event, id ? getTooth(id) : null);
+      });
+      renderer.domElement.addEventListener('pointerleave', () => {
+        state.hoveredTooth = null;
+        showTooltip(null, null);
+        recolorMeshes();
+      });
+      renderer.domElement.addEventListener('click', (event) => {
+        const object = intersectTooth(event);
+        if (object?.userData.toothId) selectTooth(object.userData.toothId, true);
+      });
+
+      el.toothTable.addEventListener('click', (event) => {
+        const row = event.target.closest('tr[data-id]');
+        if (row) selectTooth(row.dataset.id, true);
+      });
+      document.querySelectorAll('th[data-sort]').forEach((header) => {
+        header.addEventListener('click', () => {
+          const key = header.dataset.sort;
+          state.sort.dir = state.sort.key === key ? state.sort.dir * -1 : 1;
+          state.sort.key = key;
+          renderToothTable();
+        });
+      });
+      window.addEventListener('resize', resizeRenderer);
+    }
+
+    function updateMeasurementReadout(planeName) {
+      const measurement = state.measurements[planeName];
+      const readout = planes[planeName].measureReadout;
+      if (!measurement?.points?.length) {
+        readout.textContent = 'Distance: -';
+        return;
+      }
+      if (measurement.points.length === 1) {
+        readout.textContent = 'Distance: choose endpoint';
+        return;
+      }
+      const [a, b] = measurement.points;
+      const dx = (a.x - b.x) * state.spacing[0];
+      const dy = (a.y - b.y) * state.spacing[1];
+      const dz = (a.z - b.z) * state.spacing[2];
+      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      readout.textContent = `Distance: ${distance.toFixed(2)} mm`;
+    }
+
+    function seedExpectedTeeth() {
+      for (const id of [11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33, 34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48]) {
+        getTooth(id);
+      }
+      renderToothTable();
+    }
+
+    clearMesh();
+    seedExpectedTeeth();
+    wireEvents();
+    resizeRenderer();
+    animate();
+    setLoadState('Select files to load a scan.');
+  </script>
+</body>
+</html>
